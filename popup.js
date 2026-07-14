@@ -111,11 +111,27 @@ function render() {
       groupEl.classList.toggle("collapsed");
     });
 
+    if (currentMode === "folder") {
+      const folderId = groupItems[0].parentId;
+      const delFolderBtn = document.createElement("button");
+      delFolderBtn.className = "icon-btn";
+      delFolderBtn.textContent = "🗑";
+      delFolderBtn.title = "Delete folder";
+      delFolderBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        deleteFolderFlow(folderId, groupName, groupItems.length);
+      });
+      headerEl.querySelector("div[style]").appendChild(delFolderBtn);
+    }
+
     const itemsEl = document.createElement("div");
     itemsEl.className = "items";
     for (const b of groupItems) {
+      const row = document.createElement("div");
+      row.className = "item";
+
       const a = document.createElement("a");
-      a.className = "item";
+      a.className = "item-link";
       a.href = b.url;
       a.target = "_blank";
       a.title = b.url;
@@ -123,7 +139,27 @@ function render() {
         <img class="favicon" src="${faviconUrl(b.url)}" alt="" />
         <span class="title">${escapeHtml(b.title)}</span>
       `;
-      itemsEl.appendChild(a);
+
+      const actions = document.createElement("div");
+      actions.className = "item-actions";
+
+      const moveBtn = document.createElement("button");
+      moveBtn.className = "icon-btn";
+      moveBtn.textContent = "📁";
+      moveBtn.title = "Move to folder";
+      moveBtn.addEventListener("click", (e) => { e.preventDefault(); moveBookmarkFlow(b); });
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "icon-btn";
+      delBtn.textContent = "✕";
+      delBtn.title = "Delete bookmark";
+      delBtn.addEventListener("click", (e) => { e.preventDefault(); deleteBookmarkFlow(b); });
+
+      actions.appendChild(moveBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(a);
+      row.appendChild(actions);
+      itemsEl.appendChild(row);
     }
 
     groupEl.appendChild(headerEl);
@@ -136,6 +172,60 @@ function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
   return div.innerHTML;
+}
+
+async function deleteBookmarkFlow(b) {
+  if (!confirm(`Delete bookmark "${b.title}"?`)) return;
+  try {
+    await BG.removeBookmark(b.id);
+    await refresh();
+  } catch (e) {
+    showError("Delete failed: " + e.message);
+  }
+}
+
+async function moveBookmarkFlow(b) {
+  const tree = await BG.getTreeRaw();
+  const folders = BG.listFolders(tree);
+  const menu = folders.map((f, i) => `${i + 1}. ${f.path}`).join("\n");
+  const answer = prompt(`Move "${b.title}" to which folder? Enter a number:\n\n${menu}`);
+  if (answer == null) return;
+  const idx = parseInt(answer, 10) - 1;
+  if (isNaN(idx) || idx < 0 || idx >= folders.length) { showError("Invalid folder number."); return; }
+  try {
+    await BG.moveBookmark(b.id, folders[idx].id);
+    await refresh();
+  } catch (e) {
+    showError("Move failed: " + e.message);
+  }
+}
+
+async function newFolderFlow() {
+  const tree = await BG.getTreeRaw();
+  const folders = BG.listFolders(tree);
+  const menu = folders.map((f, i) => `${i + 1}. ${f.path}`).join("\n");
+  const parentAns = prompt(`Create a folder inside which parent? Enter a number:\n\n${menu}`);
+  if (parentAns == null) return;
+  const idx = parseInt(parentAns, 10) - 1;
+  if (isNaN(idx) || idx < 0 || idx >= folders.length) { showError("Invalid folder number."); return; }
+  const name = prompt("New folder name:");
+  if (!name) return;
+  try {
+    await BG.createFolder(folders[idx].id, name.trim());
+    await refresh();
+  } catch (e) {
+    showError("Create folder failed: " + e.message);
+  }
+}
+
+async function deleteFolderFlow(folderId, folderName, count) {
+  if (!confirm(`Delete folder "${folderName}" and its ${count} item(s)? This cannot be undone.`)) return;
+  try {
+    await BG.removeFolderTree(folderId);
+    await refresh();
+  } catch (e) {
+    showError("Delete folder failed: " + e.message);
+  }
 }
 
 async function refresh() {
@@ -179,6 +269,8 @@ function init() {
       .forEach((b) => b.classList.toggle("active", b === btn));
     render();
   });
+
+  document.getElementById("newFolderBtn").addEventListener("click", newFolderFlow);
 }
 
 document.addEventListener("DOMContentLoaded", init);
