@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Bookmark Grouper</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>📑 Your Bookmarks</h1>
+      <div class="count" id="count">0 saved</div>
+    </header>
+
+    <div class="controls">
+      <input id="search" type="text" placeholder="Search bookmarks…" autocomplete="off" />
+      <div class="group-toggle" id="groupToggle">
+        <button data-mode="domain" class="active">By Site</button>
+        <button data-mode="folder">By Folder</button>
+        <button data-mode="topic">By Topic</button>
+      </div>
+    </div>
+
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty hidden">No bookmarks match your search.</div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
