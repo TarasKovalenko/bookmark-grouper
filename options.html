@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Bookmark Grouper — Settings</title>
+<style>
+  body { font: 14px system-ui, sans-serif; max-width: 520px; margin: 32px auto; padding: 0 16px; }
+  h1 { font-size: 18px; }
+  label { display: block; margin: 16px 0 4px; font-weight: 600; }
+  input[type=text], input[type=password], select { width: 100%; padding: 8px; box-sizing: border-box; }
+  .hint { color: #666; font-size: 12px; margin-top: 4px; }
+  button { margin-top: 20px; padding: 8px 16px; }
+  #status { margin-left: 12px; color: #137333; }
+</style>
+</head>
+<body>
+  <h1>Bookmark Grouper — Settings</h1>
+  <label for="apiKey">Anthropic API key</label>
+  <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." />
+  <div class="hint">Stored locally in this browser. AI grouping sends bookmark titles and URLs to Anthropic. Leave blank to disable AI grouping.</div>
+
+  <label for="model">Model</label>
+  <select id="model">
+    <option value="claude-opus-4-8">Claude Opus 4.8 (best quality)</option>
+    <option value="claude-sonnet-5">Claude Sonnet 5 (cheaper)</option>
+    <option value="claude-haiku-4-5">Claude Haiku 4.5 (fastest/cheapest)</option>
+  </select>
+
+  <label for="parentFolderName">AI groups parent folder</label>
+  <input id="parentFolderName" type="text" />
+
+  <div><button id="save">Save</button><span id="status"></span></div>
+
+  <script src="settings.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

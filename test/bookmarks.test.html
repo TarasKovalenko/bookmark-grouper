@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>bookmarks.js tests</title></head>
+<body>
+<pre id="out"></pre>
+<script src="../bookmarks.js"></script>
+<script>
+const out = document.getElementById("out");
+let pass = 0, fail = 0;
+function eq(actual, expected, name) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a === e) { pass++; out.textContent += `PASS ${name}\n`; }
+  else { fail++; out.textContent += `FAIL ${name}\n  expected ${e}\n  got      ${a}\n`; }
+}
+
+const tree = [{
+  id: "0", title: "", children: [
+    { id: "1", title: "Bookmarks Bar", children: [
+      { id: "10", title: "GitHub", url: "https://github.com/x" },
+      { id: "11", title: "Dupe", url: "https://github.com/x" },
+      { id: "12", title: "Dev", children: [
+        { id: "120", title: "MDN", url: "https://developer.mozilla.org" },
+        { id: "121", title: "Chrome internal", url: "chrome://settings" }
+      ]}
+    ]}
+  ]
+}];
+
+const flat = BG.flattenBookmarks(tree);
+eq(flat.map(b => b.id), ["10", "11", "120"], "flatten keeps ids, drops chrome:// and folders");
+eq(flat.find(b => b.id === "120").folderPath, ["Bookmarks Bar", "Dev"], "folderPath is full chain");
+eq(flat.find(b => b.id === "120").parentId, "12", "parentId preserved");
+eq(flat.find(b => b.id === "10").folder, "Bookmarks Bar", "folder is immediate parent name");
+
+eq(BG.dedupeByUrl(flat).map(b => b.id), ["10", "120"], "dedupe keeps first of duplicate url");
+
+eq(BG.listFolders(tree).map(f => f.path),
+   ["Bookmarks Bar", "Bookmarks Bar / Dev"], "listFolders returns non-root folders with path");
+
+out.textContent += `\n${pass} passed, ${fail} failed\n`;
+</script>
+<script>
+(async function () {
+  const out = document.getElementById("out");
+  let pass = 0, fail = 0;
+  function ok(cond, name) {
+    if (cond) { pass++; out.textContent += `PASS ${name}\n`; }
+    else { fail++; out.textContent += `FAIL ${name}\n`; }
+  }
+
+  const calls = [];
+  window.chrome = {
+    runtime: { lastError: null },
+    bookmarks: {
+      create: (o, cb) => { calls.push(["create", o]); cb({ id: "new", ...o }); },
+      move: (id, o, cb) => { calls.push(["move", id, o]); cb({ id, ...o }); },
+      remove: (id, cb) => { calls.push(["remove", id]); cb(); },
+      removeTree: (id, cb) => { calls.push(["removeTree", id]); cb(); },
+    },
+  };
+
+  const folder = await BG.createFolder("1", "AI Groups");
+  ok(folder.id === "new" && folder.title === "AI Groups", "createFolder resolves node");
+  ok(JSON.stringify(calls[0]) === JSON.stringify(["create", { parentId: "1", title: "AI Groups" }]), "createFolder args");
+
+  await BG.moveBookmark("10", "new");
+  ok(JSON.stringify(calls[1]) === JSON.stringify(["move", "10", { parentId: "new" }]), "moveBookmark args");
+
+  await BG.removeBookmark("10");
+  ok(calls[2][0] === "remove" && calls[2][1] === "10", "removeBookmark args");
+
+  await BG.removeFolderTree("12");
+  ok(calls[3][0] === "removeTree" && calls[3][1] === "12", "removeFolderTree args");
+
+  window.chrome.runtime.lastError = { message: "boom" };
+  let rejected = false;
+  try { await BG.removeBookmark("x"); } catch (e) { rejected = e.message === "boom"; }
+  window.chrome.runtime.lastError = null;
+  ok(rejected, "rejects on chrome.runtime.lastError");
+
+  out.textContent += `\n[mutations] ${pass} passed, ${fail} failed\n`;
+})();
+</script>
+</body></html>
