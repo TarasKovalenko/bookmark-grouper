@@ -174,6 +174,108 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+function aiErrorMessage(code) {
+  switch (code) {
+    case BG.AI_ERRORS.NO_KEY: return "No API key set. Open the extension's Options to add your Anthropic API key.";
+    case BG.AI_ERRORS.AUTH: return "API key was rejected (401/403). Check it in Options.";
+    case BG.AI_ERRORS.NETWORK: return "Network error contacting Anthropic. Try again.";
+    case BG.AI_ERRORS.BAD_RESPONSE: return "The AI returned an unexpected response. Try again.";
+    default: return "AI grouping failed: " + code;
+  }
+}
+
+let PENDING_GROUPS = null;
+
+async function aiGroupFlow() {
+  clearNotice();
+  const settings = await BG.loadSettings();
+  if (!settings.apiKey) { showError(aiErrorMessage(BG.AI_ERRORS.NO_KEY)); return; }
+  if (ALL_BOOKMARKS.length > settings.warnThreshold) {
+    if (!confirm(`You have ${ALL_BOOKMARKS.length} bookmarks. Sending all of them to Anthropic may use significant tokens. Continue?`)) return;
+  }
+  const btn = document.getElementById("aiGroupBtn");
+  btn.disabled = true;
+  btn.textContent = "✨ Grouping…";
+  try {
+    PENDING_GROUPS = await BG.suggestGroups(ALL_BOOKMARKS, settings);
+    renderAiPreview(PENDING_GROUPS);
+  } catch (e) {
+    showError(aiErrorMessage(e.message));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "✨ AI Group";
+  }
+}
+
+function renderAiPreview(groups) {
+  const el = document.getElementById("aiPreview");
+  el.innerHTML = "";
+  el.classList.remove("hidden");
+
+  const heading = document.createElement("div");
+  heading.innerHTML = `<strong>Suggested groups</strong> — review, then apply.`;
+  el.appendChild(heading);
+
+  for (const g of groups) {
+    const line = document.createElement("div");
+    line.className = "preview-group";
+    line.textContent = `${g.group} (${g.bookmarkIds.length})`;
+    el.appendChild(line);
+  }
+
+  const applyBtn = document.createElement("button");
+  applyBtn.textContent = "Apply";
+  applyBtn.addEventListener("click", applyAiGroups);
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.textContent = "Cancel";
+  cancelBtn.addEventListener("click", () => {
+    PENDING_GROUPS = null;
+    el.classList.add("hidden");
+    el.innerHTML = "";
+  });
+
+  const btnRow = document.createElement("div");
+  btnRow.className = "preview-actions";
+  btnRow.appendChild(applyBtn);
+  btnRow.appendChild(cancelBtn);
+  el.appendChild(btnRow);
+}
+
+async function applyAiGroups() {
+  if (!PENDING_GROUPS) return;
+  if (!confirm("Create folders and move bookmarks into them?")) return;
+  const settings = await BG.loadSettings();
+  const el = document.getElementById("aiPreview");
+  el.innerHTML = "Applying…";
+  try {
+    // Find or create the parent folder under the Bookmarks Bar (id "1").
+    const tree = await BG.getTreeRaw();
+    const existing = BG.listFolders(tree).find((f) => f.title === settings.parentFolderName);
+    let parentId;
+    if (existing) {
+      parentId = existing.id;
+    } else {
+      const created = await BG.createFolder("1", settings.parentFolderName);
+      parentId = created.id;
+    }
+
+    for (const g of PENDING_GROUPS) {
+      if (g.group === "Ungrouped") continue;
+      const folder = await BG.createFolder(parentId, g.group);
+      for (const id of g.bookmarkIds) {
+        await BG.moveBookmark(id, folder.id);
+      }
+    }
+    PENDING_GROUPS = null;
+    el.classList.add("hidden");
+    el.innerHTML = "";
+    await refresh();
+  } catch (e) {
+    showError("Apply failed: " + e.message);
+  }
+}
+
 async function deleteBookmarkFlow(b) {
   if (!confirm(`Delete bookmark "${b.title}"?`)) return;
   try {
@@ -271,6 +373,7 @@ function init() {
   });
 
   document.getElementById("newFolderBtn").addEventListener("click", newFolderFlow);
+  document.getElementById("aiGroupBtn").addEventListener("click", aiGroupFlow);
 }
 
 document.addEventListener("DOMContentLoaded", init);
