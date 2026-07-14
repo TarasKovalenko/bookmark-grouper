@@ -2,6 +2,18 @@
 (function () {
   const BG = (window.BG = window.BG || {});
 
+  function callbackToPromise(fn) {
+    return new Promise((resolve, reject) => {
+      fn((result) => {
+        if (chrome.runtime && chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+        } else {
+          resolve(result);
+        }
+      });
+    });
+  }
+
   function flattenBookmarks(nodes, folderPath = []) {
     let results = [];
     for (const node of nodes) {
@@ -54,7 +66,33 @@
     return out;
   }
 
+  function getTreeFlat() {
+    return callbackToPromise((cb) => chrome.bookmarks.getTree(cb))
+      .then((tree) => dedupeByUrl(flattenBookmarks(tree)));
+  }
+  function getTreeRaw() {
+    return callbackToPromise((cb) => chrome.bookmarks.getTree(cb));
+  }
+  function createFolder(parentId, title) {
+    return callbackToPromise((cb) => chrome.bookmarks.create({ parentId, title }, cb));
+  }
+  function moveBookmark(id, parentId) {
+    return callbackToPromise((cb) => chrome.bookmarks.move(id, { parentId }, cb));
+  }
+  function removeBookmark(id) {
+    return callbackToPromise((cb) => chrome.bookmarks.remove(id, cb));
+  }
+  function removeFolderTree(id) {
+    return callbackToPromise((cb) => chrome.bookmarks.removeTree(id, cb));
+  }
+
   BG.flattenBookmarks = flattenBookmarks;
   BG.dedupeByUrl = dedupeByUrl;
   BG.listFolders = listFolders;
+  BG.getTreeFlat = getTreeFlat;
+  BG.getTreeRaw = getTreeRaw;
+  BG.createFolder = createFolder;
+  BG.moveBookmark = moveBookmark;
+  BG.removeBookmark = removeBookmark;
+  BG.removeFolderTree = removeFolderTree;
 })();
