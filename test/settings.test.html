@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>settings.js tests</title></head>
+<body><pre id="out"></pre>
+<script src="../settings.js"></script>
+<script>
+(async function () {
+  const out = document.getElementById("out");
+  let pass = 0, fail = 0;
+  const ok = (c, n) => { if (c) { pass++; out.textContent += `PASS ${n}\n`; } else { fail++; out.textContent += `FAIL ${n}\n`; } };
+
+  let store = {};
+  window.chrome = {
+    runtime: { lastError: null },
+    storage: { local: {
+      get: (defaults, cb) => cb(Object.assign({}, defaults, store)),
+      set: (obj, cb) => { Object.assign(store, obj); cb(); },
+    }},
+  };
+
+  const s1 = await BG.loadSettings();
+  ok(s1.model === "claude-opus-4-8" && s1.apiKey === "" && s1.warnThreshold === 200, "defaults returned");
+
+  await BG.saveSettings({ apiKey: "sk-test", model: "claude-opus-4-8" });
+  const s2 = await BG.loadSettings();
+  ok(s2.apiKey === "sk-test", "saved apiKey persists");
+  ok(s2.parentFolderName === "AI Groups", "unset field falls back to default");
+
+  out.textContent += `\n${pass} passed, ${fail} failed\n`;
+})();
+</script>
+</body></html>
