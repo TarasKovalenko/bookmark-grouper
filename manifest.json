@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Bookmark Grouper",
-  "version": "1.0.0",
-  "description": "View your saved bookmarks automatically grouped by domain, folder, or topic — with instant search.",
+  "version": "2.0.0",
+  "description": "View, group (by domain, folder, topic, or AI), and manage your saved bookmarks — with instant search.",
   "permissions": ["bookmarks", "storage"],
+  "host_permissions": ["https://api.anthropic.com/*"],
+  "options_page": "options.html",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Bookmark Grouper"
