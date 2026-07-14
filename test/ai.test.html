@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>ai.js tests</title></head>
+<body><pre id="out"></pre>
+<script src="../ai.js"></script>
+<script>
+(async function () {
+  const out = document.getElementById("out");
+  let pass = 0, fail = 0;
+  const ok = (c, n) => { if (c) { pass++; out.textContent += `PASS ${n}\n`; } else { fail++; out.textContent += `FAIL ${n}\n`; } };
+
+  const bms = [
+    { id: "1", title: "GitHub", url: "https://github.com" },
+    { id: "2", title: "MDN", url: "https://developer.mozilla.org" },
+    { id: "3", title: "YouTube", url: "https://youtube.com" },
+  ];
+
+  const req = BG.buildGroupRequest(bms, { model: "claude-opus-4-8" });
+  ok(req.model === "claude-opus-4-8", "request uses model");
+  ok(req.max_tokens === 4096, "request sets max_tokens");
+  ok(req.output_config && req.output_config.format.type === "json_schema", "request uses json_schema output");
+  ok(JSON.stringify(req).indexOf("developer.mozilla.org") !== -1, "request includes urls");
+
+  const apiJson = { content: [{ type: "text", text: JSON.stringify({
+    groups: [
+      { group: "Dev", bookmarkIds: ["1", "2"] },
+      { group: "Video", bookmarkIds: ["3", "999"] },
+    ]
+  }) }] };
+  const groups = BG.parseGroupResponse(apiJson, bms);
+  ok(JSON.stringify(groups) === JSON.stringify([
+    { group: "Dev", bookmarkIds: ["1", "2"] },
+    { group: "Video", bookmarkIds: ["3"] },
+  ]), "parse drops unknown ids, keeps valid");
+
+  const apiJson2 = { content: [{ type: "text", text: JSON.stringify({
+    groups: [{ group: "Dev", bookmarkIds: ["1"] }]
+  }) }] };
+  const g2 = BG.parseGroupResponse(apiJson2, bms);
+  ok(g2[g2.length - 1].group === "Ungrouped" &&
+     JSON.stringify(g2[g2.length - 1].bookmarkIds) === JSON.stringify(["2", "3"]),
+     "parse collects leftovers into Ungrouped");
+
+  let threw = false;
+  try { BG.parseGroupResponse({ content: [{ type: "text", text: "not json" }] }, bms); }
+  catch (e) { threw = e.message === BG.AI_ERRORS.BAD_RESPONSE; }
+  ok(threw, "parse throws BAD_RESPONSE on non-json");
+
+  let noKey = false;
+  try { await BG.suggestGroups(bms, { apiKey: "", model: "claude-opus-4-8" }); }
+  catch (e) { noKey = e.message === BG.AI_ERRORS.NO_KEY; }
+  ok(noKey, "suggestGroups throws NO_KEY when key missing");
+
+  window.fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  let auth = false;
+  try { await BG.suggestGroups(bms, { apiKey: "sk", model: "claude-opus-4-8" }); }
+  catch (e) { auth = e.message === BG.AI_ERRORS.AUTH; }
+  ok(auth, "suggestGroups maps 401 to AUTH");
+
+  window.fetch = async () => ({ ok: true, status: 200, json: async () => apiJson });
+  const g3 = await BG.suggestGroups(bms, { apiKey: "sk", model: "claude-opus-4-8" });
+  ok(g3[0].group === "Dev", "suggestGroups returns parsed groups on 200");
+
+  out.textContent += `\n${pass} passed, ${fail} failed\n`;
+})();
+</script>
+</body></html>
