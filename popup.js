@@ -36,24 +36,7 @@ function faviconUrl(pageUrl) {
   }
 }
 
-// --- Flatten the bookmark tree into a list of {title, url, folderPath} ---
-function flattenBookmarks(nodes, folderPath = []) {
-  let results = [];
-  for (const node of nodes) {
-    if (node.url) {
-      results.push({
-        title: node.title || node.url,
-        url: node.url,
-        folder: folderPath.length ? folderPath[folderPath.length - 1] : "Bookmarks",
-      });
-    } else if (node.children) {
-      // Skip the invisible root; keep folder names for the rest
-      const nextPath = node.title ? [...folderPath, node.title] : folderPath;
-      results = results.concat(flattenBookmarks(node.children, nextPath));
-    }
-  }
-  return results;
-}
+// Flatten/dedupe/folder helpers now live in bookmarks.js (window.BG).
 
 let ALL_BOOKMARKS = [];
 let currentMode = "domain";
@@ -155,11 +138,34 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+async function refresh() {
+  try {
+    ALL_BOOKMARKS = await BG.getTreeFlat();
+  } catch (e) {
+    showError("Couldn't load bookmarks: " + e.message);
+    return;
+  }
+  render();
+}
+
+function showError(msg) {
+  const el = document.getElementById("notice");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  el.classList.add("error");
+}
+
+function clearNotice() {
+  const el = document.getElementById("notice");
+  el.textContent = "";
+  el.classList.add("hidden");
+  el.classList.remove("error");
+}
+
 function init() {
-  chrome.bookmarks.getTree((tree) => {
-    ALL_BOOKMARKS = flattenBookmarks(tree).filter((b) => b.url && !b.url.startsWith("chrome://"));
-    render();
-  });
+  const list = document.getElementById("list");
+  list.textContent = "Loading…";
+  refresh();
 
   document.getElementById("search").addEventListener("input", render);
 

@@ -175,3 +175,15 @@ h1 { font-size: 15px; margin: 0; font-weight: 600; }
 
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* --- v2 additions --- */
+.ai-btn { margin-top: 8px; width: 100%; padding: 8px; cursor: pointer; }
+.notice { margin: 8px 0; padding: 8px; border-radius: 4px; font-size: 13px; }
+.notice.error { background: #fce8e6; color: #c5221f; }
+.ai-preview { margin: 8px 0; }
+.ai-preview.hidden, .notice.hidden { display: none; }
+.item-actions { margin-left: auto; display: flex; gap: 4px; }
+.icon-btn { border: none; background: transparent; cursor: pointer; font-size: 13px; opacity: 0.6; }
+.icon-btn:hover { opacity: 1; }
+.preview-group { padding: 2px 0; font-size: 13px; }
+.preview-actions { margin-top: 8px; display: flex; gap: 8px; }
